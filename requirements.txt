@@ -1,0 +1,7 @@
+requests
+pydantic
+typer
+python-dotenv
+torch
+scikit-learn
+numpy<2
