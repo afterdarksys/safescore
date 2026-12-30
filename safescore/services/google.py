@@ -1,26 +1,14 @@
-import os
 import requests
-from typing import Dict, Any
-from safescore.services.base import BaseService
-from safescore.models import ProviderReport, ProviderStatus, ScoreCategory
+
+from safescore.services.base import BaseService, as_url
+
 
 class GoogleSafeBrowsing(BaseService):
-    @property
-    def name(self) -> str:
-        return "GoogleSafeBrowsing"
+    name = "GoogleSafeBrowsing"
+    key_env = "GOOGLE_SAFE_BROWSING_API_KEY"
 
-    def check(self, target: str) -> ProviderReport:
-        api_key = os.getenv("GOOGLE_SAFE_BROWSING_API_KEY")
-        if not api_key:
-            return ProviderReport(
-                name=self.name,
-                normalized_score=0,
-                category=ScoreCategory.HIGH_RISK, # Fail safe? Or Inactive?
-                status=ProviderStatus.INACTIVE,
-                error_message="Missing API Key"
-            )
-
-        url = f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={api_key}"
+    def lookup(self, target: str, key: str):
+        url = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
         payload = {
             "client": {
                 "clientId": "safescore-ng",
@@ -31,36 +19,15 @@ class GoogleSafeBrowsing(BaseService):
                 "platformTypes": ["ANY_PLATFORM"],
                 "threatEntryTypes": ["URL"],
                 "threatEntries": [
-                    {"url": target}
+                    {"url": as_url(target)}
                 ]
             }
         }
 
-        try:
-            response = requests.post(url, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            
-            matches = data.get("matches", [])
-            
-            if matches:
-                score = 0
-            else:
-                score = 100
-                
-            return ProviderReport(
-                name=self.name,
-                raw_data=data,
-                normalized_score=score,
-                category=self.get_category(score),
-                status=ProviderStatus.ACTIVE
-            )
-
-        except Exception as e:
-            return ProviderReport(
-                name=self.name,
-                normalized_score=0,
-                category=ScoreCategory.HIGH_RISK, # Default to bad if error? Or just error.
-                status=ProviderStatus.ERROR,
-                error_message=str(e)
-            )
+        response = requests.post(url, params={"key": key}, json=payload, timeout=self.timeout)
+        response.raise_for_status()
+        data = response.json()
+        matches = data.get("matches", [])
+        if (data and "matches" not in data) or not isinstance(matches, list) or "error" in data:
+            raise ValueError("Invalid matches")
+        return data, 0 if matches else 100

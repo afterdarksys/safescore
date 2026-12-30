@@ -15,7 +15,7 @@ class CacheManager:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('''
-            CREATE TABLE IF NOT EXISTS scan_cache (
+            CREATE TABLE IF NOT EXISTS scan_cache_v2 (
                 target TEXT PRIMARY KEY,
                 timestamp DATETIME,
                 report_json TEXT
@@ -28,7 +28,7 @@ class CacheManager:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
-        cursor.execute('SELECT timestamp, report_json FROM scan_cache WHERE target = ?', (target,))
+        cursor.execute('SELECT timestamp, report_json FROM scan_cache_v2 WHERE target = ?', (target,))
         row = cursor.fetchone()
         conn.close()
 
@@ -57,7 +57,7 @@ class CacheManager:
         report_json = json.dumps(report_data, default=str)
 
         cursor.execute('''
-            INSERT OR REPLACE INTO scan_cache (target, timestamp, report_json)
+            INSERT OR REPLACE INTO scan_cache_v2 (target, timestamp, report_json)
             VALUES (?, ?, ?)
         ''', (target, timestamp, report_json))
         

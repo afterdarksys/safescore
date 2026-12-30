@@ -3,7 +3,6 @@ import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
-import pandas as pd
 import numpy as np
 from torch.utils.data import Dataset, DataLoader
 
@@ -14,12 +13,12 @@ from safescore.ml import DeepRiskNet
 
 class SafeScoreDataset(Dataset):
     def __init__(self, csv_file):
-        self.data = pd.read_csv(csv_file)
-        self.features = self.data.iloc[:, :-1].values.astype(np.float32)
-        self.labels = self.data.iloc[:, -1].values.astype(np.float32)
+        data = np.loadtxt(csv_file, delimiter=",", skiprows=1, dtype=np.float32, ndmin=2)
+        self.features = data[:, :-1]
+        self.labels = data[:, -1]
 
     def __len__(self):
-        return len(self.data)
+        return len(self.labels)
 
     def __getitem__(self, idx):
         return self.features[idx], self.labels[idx]

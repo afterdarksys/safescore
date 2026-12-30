@@ -25,6 +25,7 @@ class ProviderReport(BaseModel):
 class SafeScoreReport(BaseModel):
     target: str
     timestamp: datetime = Field(default_factory=datetime.utcnow)
-    composite_score: int = Field(..., ge=0, le=100)
-    composite_category: ScoreCategory
+    composite_score: Optional[int] = Field(..., ge=0, le=100)
+    composite_category: Optional[ScoreCategory]
     providers: List[ProviderReport]
+    ml_analysis: Optional[Dict[str, Any]] = None

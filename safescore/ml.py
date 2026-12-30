@@ -3,7 +3,7 @@ from typing import List, Dict, Any
 import torch
 import torch.nn as nn
 from sklearn.ensemble import IsolationForest
-from safescore.models import SafeScoreReport
+from safescore.models import SafeScoreReport, ProviderStatus
 
 class FeatureExtractor:
     """
@@ -13,7 +13,7 @@ class FeatureExtractor:
         # Features: [Google_Score, URLhaus_Score, APIVoid_Score, SenderScore, MXToolbox_Score, Composite_Score]
         # We need a fixed order.
         
-        provider_map = {p.name: p.normalized_score for p in report.providers}
+        provider_map = {p.name: p.normalized_score for p in report.providers if p.status == ProviderStatus.ACTIVE}
         
         features = [
             provider_map.get("GoogleSafeBrowsing", 50), # Default 50 (neutral) if missing
@@ -79,32 +79,23 @@ class MLManager:
         # Load trained weights if available
         import os
         model_path = os.path.join(os.path.dirname(__file__), '..', 'models', 'safescore_net.pth')
-        if os.path.exists(model_path):
-            try:
-                self.risk_net.load_state_dict(torch.load(model_path, map_location=torch.device('cpu')))
-                print(f"Loaded trained model from {model_path}")
-            except Exception as e:
-                print(f"Failed to load model: {e}")
-        else:
-            print("No trained model found, using random initialization.")
-            
-        self.risk_net.eval() # Set to eval mode
+        self.risk_net.load_state_dict(torch.load(model_path, map_location="cpu", weights_only=True))
+        self.risk_net.eval()
 
     def analyze(self, report: SafeScoreReport) -> Dict[str, Any]:
         features = self.extractor.extract(report)
         
         # 1. Anomaly Detection
-        is_anomaly = False
+        is_anomaly = None
         if self.anomaly_detector.is_fitted:
             pred = self.anomaly_detector.predict(features)
-            is_anomaly = (pred == -1)
+            is_anomaly = bool(pred == -1)
             
-        # 2. Deep Learning Prediction (Mock inference)
+        # 2. Deep learning prediction
         # Convert numpy features to torch tensor
         tensor_features = torch.FloatTensor(features).unsqueeze(0)
         with torch.no_grad():
             output = self.risk_net(tensor_features)
-            # Just getting raw logits/probs for demo
             
         return {
             "ml_features": features.tolist(),
